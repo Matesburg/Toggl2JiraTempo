@@ -119,6 +119,7 @@ class TogglAPI:
 
                 project_data = project_map.get(project_id)
                 if not project_data:
+                    logger.warning(f"Skipping entry {entry.get('id')}: project {project_id} not found in workspace project list")
                     continue
 
                 project_name = project_data.get('name', 'Unknown Project')
@@ -138,9 +139,24 @@ class TogglAPI:
             raise
     
     def _get_projects(self):
-        """Get all projects in workspace."""
+        """Get all projects in workspace (follows pagination - the API caps page size)."""
         try:
-            projects = self._make_request('GET', f'/workspaces/{self.workspace_id}/projects')
+            projects = []
+            page = 1
+            per_page = 200
+            while True:
+                batch = self._make_request(
+                    'GET',
+                    f'/workspaces/{self.workspace_id}/projects',
+                    params={'page': page, 'per_page': per_page}
+                )
+                if not batch:
+                    break
+                projects.extend(batch)
+                if len(batch) < per_page:
+                    break
+                page += 1
+            logger.info(f"Fetched {len(projects)} Toggl projects")
             return projects
         except Exception as e:
             logger.warning(f"Failed to fetch projects: {e}")
